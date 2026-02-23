@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Hangman Game</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="container">
+    <h1>Hangman</h1>
+
+    {% if not started %}
+      <p class="intro-text">Click Play to start the Hangman game.</p>
+      <form method="post" class="controls">
+        <button type="submit" name="action" value="play" class="primary">
+          Play
+        </button>
+      </form>
+    {% else %}
+      {% if message %}
+        <div class="message">{{ message }}</div>
+      {% endif %}
+
+      <div class="status">
+        <p class="word">{{ guess_word }}</p>
+        <p><strong>Chances left:</strong> {{ total_chance }}</p>
+        <p>
+          <strong>Guessed letters:</strong>
+          {% if guessed_letters %}
+            {{ guessed_letters | join(", ") }}
+          {% else %}
+            none
+          {% endif %}
+        </p>
+      </div>
+
+      <form method="post" class="controls">
+        {% if not game_over %}
+          <div class="input-row">
+            <input
+              type="text"
+              name="letter"
+              maxlength="1"
+              placeholder="Enter a letter"
+              autocomplete="off"
+              autofocus
+            />
+            <button type="submit" name="action" value="guess">Guess</button>
+          </div>
+
+          <div class="buttons-row">
+            <button type="submit" name="action" value="hint" class="secondary">
+              Hint (-1 chance)
+            </button>
+            <button type="submit" name="action" value="exit" class="secondary">
+              Exit
+            </button>
+          </div>
+        {% else %}
+          <button type="submit" name="action" value="new_game" class="primary">
+            Play Again
+          </button>
+        {% endif %}
+      </form>
+    {% endif %}
+  </div>
+
+  <script>
+    // Har page load ke baad input par focus rakho
+    window.addEventListener("load", function () {
+      const input = document.querySelector('input[name="letter"]');
+      if (input) {
+        input.focus();
+      }
+    });
+  </script>
+</body>
+</html>
+
