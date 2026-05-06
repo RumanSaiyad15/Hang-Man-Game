@@ -1,37 +1,48 @@
-from flask import Flask, render_template, request, redirect, url_for, session
+import os
 import random
+from flask import Flask, render_template, request, redirect, url_for, session
 
 app = Flask(__name__)
-# NOTE: production app me is secret ko env variable se lo
-app.secret_key = "change-this-secret"
 
+# PythonAnywhere deployment ke liye Secret Key robust rakhein
+app.secret_key = os.environ.get("FLASK_SECRET_KEY", "hangman-game-premium-secret-99")
+
+# File paths ko absolute banayein taaki PythonAnywhere par issue na ho
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+WORD_FILE_PATH = os.path.join(BASE_DIR, "word.txt")
 
 def load_words():
     """word.txt se words load karo (space ya newline se separated)."""
-    with open("word.txt", "r", encoding="utf-8") as f:
-        data = f.read()
-    return data.split()
-
+    try:
+        if not os.path.exists(WORD_FILE_PATH):
+            # Agar file nahi milti to fallback words
+            return ["apple", "banana", "orange", "computer", "python", "flask", "premium"]
+        
+        with open(WORD_FILE_PATH, "r", encoding="utf-8") as f:
+            data = f.read()
+        return data.split()
+    except Exception:
+        return ["hangman", "game", "coding"]
 
 WORDS = load_words()
 
-
 def start_new_game():
     """Naya game start karo aur session reset karo."""
-    word = random.choice(WORDS).lower()
+    if not WORDS:
+        word = "hangman"
+    else:
+        word = random.choice(WORDS).lower()
+        
     session["word"] = word
     session["guess_word"] = "-" * len(word)
     session["guessed_letters"] = []
-    session["total_chance"] = 8
-    session["hint_letter"] = random.choice(word)
+    session["total_chance"] = 8  # User requirement: 8 chances
     session["game_over"] = False
-    session["result"] = None  # "win" ya "lose"
+    session["result"] = None
     session["started"] = True
-
 
 @app.route("/", methods=["GET", "POST"])
 def index():
-    # pehli baar aane par started flag false rakho
     if "started" not in session:
         session["started"] = False
 
@@ -40,7 +51,6 @@ def index():
     if request.method == "POST":
         action = request.form.get("action")
 
-        # pehle "Play" / "New Game" button handle karo
         if action in ("play", "new_game"):
             start_new_game()
 
@@ -70,32 +80,50 @@ def index():
                     if session["guess_word"] == word:
                         session["game_over"] = True
                         session["result"] = "win"
-                        message = f'You won! The word was "{word}".'
+                        message = f'Victory! The word was "{word.upper()}".'
                 else:
                     session["total_chance"] -= 1
                     if session["total_chance"] <= 0:
                         session["game_over"] = True
                         session["result"] = "lose"
-                        message = f'You lost. The correct word was "{word}".'
+                        message = f'Game Over! The correct word was "{word.upper()}".'
                     else:
-                        message = "Wrong guess!"
+                        message = "Oops! Wrong guess."
 
         elif action == "hint" and session.get("started"):
-            # yahan currently 1 chance cut raha hai
             if not session.get("game_over"):
-                session["total_chance"] -= 1
-                if session["total_chance"] <= 0:
-                    session["game_over"] = True
-                    session["result"] = "lose"
-                    message = (
-                        f'You used a hint and lost. '
-                        f'The correct word was "{session["word"]}".'
-                    )
+                word = session["word"]
+                guess_word = list(session["guess_word"])
+                
+                # Find letters not yet revealed
+                remaining_indices = [i for i, char in enumerate(guess_word) if char == "-"]
+                
+                if remaining_indices and session["total_chance"] > 1:
+                    idx = random.choice(remaining_indices)
+                    hint_char = word[idx]
+                    
+                    # Update all occurrences of this letter
+                    for i, ch in enumerate(word):
+                        if ch == hint_char:
+                            guess_word[i] = hint_char
+                    
+                    session["guess_word"] = "".join(guess_word)
+                    
+                    # Add to guessed letters if not already there
+                    guessed = session["guessed_letters"]
+                    if hint_char not in guessed:
+                        guessed.append(hint_char)
+                    session["guessed_letters"] = guessed
+                    
+                    session["total_chance"] -= 1
+                    message = f'Hint used! One letter revealed.'
+                    
+                    # Check if hint finished the word
+                    if session["guess_word"] == word:
+                        session["game_over"] = True
+                        session["result"] = "win"
                 else:
-                    message = (
-                        f'One letter is: "{session["hint_letter"]}". '
-                        f'Chances left: {session["total_chance"]}.'
-                    )
+                    message = "Not enough chances for a hint!"
 
         elif action == "exit":
             session.clear()
@@ -111,7 +139,6 @@ def index():
         started=session.get("started", False),
         message=message,
     )
-
 
 if __name__ == "__main__":
     app.run(debug=True)

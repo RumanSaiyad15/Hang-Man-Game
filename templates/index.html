@@ -1,79 +1,125 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
-  <title>Hangman Game</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hangman Game | Antigravity Edition</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
 </head>
+
 <body>
-  <div class="container">
-    <h1>Hangman</h1>
+  <div class="background-decor">
+    <div class="circle circle-1"></div>
+    <div class="circle circle-2"></div>
+  </div>
+
+  <div class="container animate-in">
+    <header>
+      <h1>HANGMAN</h1>
+      <div class="brand-line">Mystery Word Challenge</div>
+    </header>
 
     {% if not started %}
-      <p class="intro-text">Click Play to start the Hangman game.</p>
+    <div class="intro-section">
+      <div class="icon-pulse">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2v10m0 0l-3-3m3 3l3-3M5 20h14" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </div>
+      <p class="intro-text">Challenge your vocabulary! Can you guess the secret word before it's too late?</p>
       <form method="post" class="controls">
-        <button type="submit" name="action" value="play" class="primary">
-          Play
+        <button type="submit" name="action" value="play" class="primary big-btn">
+          Start New Game
         </button>
       </form>
+    </div>
     {% else %}
-      {% if message %}
-        <div class="message">{{ message }}</div>
-      {% endif %}
+    {% if message %}
+    <div class="message-container">
+      <div class="message animate-bounce-in">{{ message }}</div>
+    </div>
+    {% endif %}
 
-      <div class="status">
-        <p class="word">{{ guess_word }}</p>
-        <p><strong>Chances left:</strong> {{ total_chance }}</p>
-        <p>
-          <strong>Guessed letters:</strong>
-          {% if guessed_letters %}
-            {{ guessed_letters | join(", ") }}
-          {% else %}
-            none
-          {% endif %}
-        </p>
+    <div class="game-area">
+      <!-- Hangman visual removed per user request -->
+
+      <div class="word-display">
+        {% for char in guess_word %}
+        <span class="letter-box {{ 'filled' if char != '-' }}">{{ char if char != '-' else '' }}</span>
+        {% endfor %}
       </div>
 
-      <form method="post" class="controls">
-        {% if not game_over %}
-          <div class="input-row">
-            <input
-              type="text"
-              name="letter"
-              maxlength="1"
-              placeholder="Enter a letter"
-              autocomplete="off"
-              autofocus
-            />
-            <button type="submit" name="action" value="guess">Guess</button>
-          </div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="label">Chances</span>
+          <span class="value highlight">{{ total_chance }}</span>
+        </div>
+        <div class="stat-card">
+          <span class="label">Guessed</span>
+          <span class="value">{{ guessed_letters | length }}</span>
+        </div>
+      </div>
 
-          <div class="buttons-row">
-            <button type="submit" name="action" value="hint" class="secondary">
-              Hint (-1 chance)
+      <form method="post" id="game-form" class="controls">
+        {% if not game_over %}
+        <div class="keyboard-container">
+          <div class="keyboard">
+            {% for letter in "abcdefghijklmnopqrstuvwxyz"|list %}
+            <button type="button" class="key {{ 'used' if letter in guessed_letters }}"
+              onclick="makeGuess('{{ letter }}')" {{ 'disabled' if letter in guessed_letters }}>
+              {{ letter.upper() }}
             </button>
-            <button type="submit" name="action" value="exit" class="secondary">
-              Exit
-            </button>
+            {% endfor %}
           </div>
+        </div>
+        <input type="hidden" name="letter" id="letter-input">
+        <!-- Action input handles the 'guess' logic via JS, avoiding conflict with Hint/Exit buttons -->
+        <input type="hidden" name="action" id="action-input">
+
+        <div class="action-buttons">
+          <button type="submit" name="action" value="hint" class="secondary-btn">
+            <span>💡 Hint</span>
+          </button>
+          <button type="submit" name="action" value="exit" class="danger-btn">
+            <span>⏹ Exit</span>
+          </button>
+        </div>
         {% else %}
-          <button type="submit" name="action" value="new_game" class="primary">
+        <div class="game-over-status">
+          <button type="submit" name="action" value="new_game" class="primary big-btn animate-pulse">
             Play Again
           </button>
+        </div>
         {% endif %}
       </form>
+    </div>
     {% endif %}
   </div>
 
   <script>
-    // Har page load ke baad input par focus rakho
-    window.addEventListener("load", function () {
-      const input = document.querySelector('input[name="letter"]');
-      if (input) {
-        input.focus();
+    function makeGuess(letter) {
+      document.getElementById('letter-input').value = letter;
+      document.getElementById('action-input').value = 'guess'; // Set action specifically for keyboard/on-screen keys
+      document.getElementById('game-form').submit();
+    }
+
+    // Keep physical keyboard support
+    document.addEventListener('keydown', (e) => {
+      const letter = e.key.toLowerCase();
+      if (/^[a-z]$/.test(letter)) {
+        const buttons = document.querySelectorAll('.key');
+        buttons.forEach(btn => {
+          if (btn.textContent.trim().toLowerCase() === letter && !btn.disabled) {
+            makeGuess(letter);
+          }
+        });
       }
     });
   </script>
 </body>
-</html>
 
+</html>
